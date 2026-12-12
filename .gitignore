@@ -1,0 +1,4 @@
+*.txt
+data
+docs
+.venv
