@@ -10,7 +10,7 @@ from buyer_price.metric import macro_f1
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 
-# Пример из условия, раздел «Товары».
+# Пример из условия, раздел "Товары".
 GOODS_EXAMPLE = [
     ("Goods", "13 тысяч", "13 тысяч"),
     ("Goods", "NONE", "1 лям"),
