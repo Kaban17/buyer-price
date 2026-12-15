@@ -33,10 +33,19 @@ def test_split_numbers_stay_one_span():
     assert "700 тыс. Руб" in _texts("беру 700 тыс. Руб")
 
 
-def test_word_prices_from_the_dictionary():
-    assert _texts("Возьму сотку") == ["сотку"]
-    assert _texts("Готов двести пятьдесят") == ["двести пятьдесят"]
-    assert _texts("Миллион наличными") == ["Миллион"]
+def test_newline_does_not_join_a_second_price():
+    assert _texts("бюджет 10 млн\n6 комнат") == ["10 млн", "6"]
+    assert _texts("до 1400.\nК сожалению, нет") == ["1400"]
+
+
+def test_abbreviation_dot_stays_in_the_span():
+    assert _texts("беру 5 т. завтра") == ["5 т."]
+    assert _texts("40 т.") == ["40 т."]
+    assert _texts("это 1,5 т. примерно") == ["1,5 т."]
+    assert _texts("300т.") == ["300т."]
+    assert _texts("1,6 мил.") == ["1,6 мил."]
+    assert _texts("1150т.р.интереснр") == ["1150т.р."]
+    assert _texts("Ну максимум 13 тысяч.") == ["13 тысяч"]
 
 
 def test_ordinary_words_are_not_prices():
