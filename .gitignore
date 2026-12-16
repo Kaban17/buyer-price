@@ -5,5 +5,8 @@ data
 docs
 .venv
 .cache/
+colab/*.zip
 __pycache__/
 *.pyc
+.DS_Store
+offer_encoder.zip

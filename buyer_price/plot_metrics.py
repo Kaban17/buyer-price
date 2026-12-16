@@ -129,9 +129,10 @@ def plot_approaches(series: list[tuple[str, dict[str, float]]], destination: Pat
         "#9b3d4a",
         "#6d5a8a",
         "#16382c",
+        "#c46b2c",
     )
     count = len(series)
-    fig, ax = plt.subplots(figsize=(max(8.0, 1.15 * count), 5.8), dpi=140)
+    fig, ax = plt.subplots(figsize=(max(8.0, 1.15 * count), 6.6), dpi=140)
     fig.patch.set_facecolor(PAPER)
     ax.set_facecolor(PAPER)
     names = list(VERTICALS)
@@ -164,7 +165,7 @@ def plot_approaches(series: list[tuple[str, dict[str, float]]], destination: Pat
     )
     ax.set_title("Макро-F1 по способам на val", loc="left", color=INK, fontsize=14)
     fig.tight_layout()
-    fig.subplots_adjust(bottom=0.36)
+    fig.subplots_adjust(bottom=0.42)
     fig.savefig(destination, facecolor=fig.get_facecolor())
     plt.close(fig)
 
@@ -182,6 +183,20 @@ def main() -> None:
         scores["macro"] = score.macro_f1
         series.append((label, scores))
         print(label, f"macro {score.macro_f1:.3f}")
+    # Один просмотр val в Colab. Второй раз энкодер по val не гонять.
+    series.append(
+        (
+            "энкодер",
+            {
+                "Goods": 0.863,
+                "Transport": 0.893,
+                "Realty": 0.808,
+                "Services": 0.565,
+                "macro": 0.782,
+            },
+        )
+    )
+    print("энкодер macro 0.782")
     plot_approaches(series, REPORT / "approaches.png")
     f1, kinds = collect(ROOT / "data" / "val.csv")
     plot_f1(f1, REPORT / "f1.png")
