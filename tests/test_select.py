@@ -95,7 +95,6 @@ def test_answer_combines_the_filters_that_rose_on_val():
     bare = _chat("650 сделайте пожалуйста, заберу завтра", vertical="Transport")
     assert choose_refusal_transport(refused) == "3000"
     assert choose_refusal_transport(bare) == "650"
-    assert choose_answer is choose_refusal_transport
 
 
 def test_val_macro_f1():

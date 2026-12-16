@@ -113,9 +113,11 @@ APPROACHES = (
     ("отказ и транспорт", choose_refusal_transport),
 )
 
-# На val отказ поднимает макро-F1 до 0.639, голое число в транспорте до 0.651.
-# Повтор суммы продавца опускает до 0.622, поэтому в файл он не идет.
-choose_answer = choose_refusal_transport
+# На val бустинг по фрагментам дал макро-F1 0.787, правило отказа и транспорта — 0.651.
+def choose_answer(chat: Chat) -> str:
+    from buyer_price.classify import choose_classified
+
+    return choose_classified(chat)
 
 
 def _pick(

@@ -1,7 +1,9 @@
 *.txt
 !requirements-dev.txt
+!requirements.txt
 data
 docs
 .venv
+.cache/
 __pycache__/
 *.pyc

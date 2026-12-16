@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 
 from buyer_price.load import load_chats
 from buyer_price.metric import NONE, VERTICALS, macro_f1
+from buyer_price.classify import choose_classified
 from buyer_price.select import APPROACHES, choose_answer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,7 +120,16 @@ def plot_outcomes(kinds: dict[str, Counter[str]], destination: Path) -> None:
 
 
 def plot_approaches(series: list[tuple[str, dict[str, float]]], destination: Path) -> None:
-    colors = ("#d5ddd0", "#8faf96", EXACT, "#c4a574", "#3d5a80", "#9b3d4a", "#6d5a8a")
+    colors = (
+        "#d5ddd0",
+        "#8faf96",
+        EXACT,
+        "#c4a574",
+        "#3d5a80",
+        "#9b3d4a",
+        "#6d5a8a",
+        "#16382c",
+    )
     count = len(series)
     fig, ax = plt.subplots(figsize=(max(8.0, 1.15 * count), 5.8), dpi=140)
     fig.patch.set_facecolor(PAPER)
@@ -164,7 +174,8 @@ def main() -> None:
     REPORT.mkdir(exist_ok=True)
     chats = load_chats(ROOT / "data" / "val.csv")
     series = []
-    for label, chooser in APPROACHES:
+    approaches = (*APPROACHES, ("классификатор", choose_classified))
+    for label, chooser in approaches:
         rows = [(chat.vertical, chat.target, chooser(chat)) for chat in chats]
         score = macro_f1(rows)
         scores = {name: score.by_vertical[name].f1 for name in VERTICALS}
