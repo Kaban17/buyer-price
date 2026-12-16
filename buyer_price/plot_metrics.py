@@ -130,6 +130,7 @@ def plot_approaches(series: list[tuple[str, dict[str, float]]], destination: Pat
         "#6d5a8a",
         "#16382c",
         "#c46b2c",
+        "#1f6f6a",
     )
     count = len(series)
     fig, ax = plt.subplots(figsize=(max(8.0, 1.15 * count), 6.6), dpi=140)
@@ -197,6 +198,20 @@ def main() -> None:
         )
     )
     print("энкодер macro 0.782")
+    # Один просмотр val у классификатора со словами. Второй раз не гонять.
+    series.append(
+        (
+            "словами",
+            {
+                "Goods": 0.870,
+                "Transport": 0.896,
+                "Realty": 0.820,
+                "Services": 0.547,
+                "macro": 0.783,
+            },
+        )
+    )
+    print("словами macro 0.783")
     plot_approaches(series, REPORT / "approaches.png")
     f1, kinds = collect(ROOT / "data" / "val.csv")
     plot_f1(f1, REPORT / "f1.png")

@@ -65,6 +65,18 @@ def test_seller_echo_uses_only_earlier_turns():
     assert candidate_rows(before)[0].dense[3] == 0.0
 
 
+def test_word_span_is_a_candidate_only_when_asked():
+    chat = _chat("Возьму за пятьсот тысяч", gold="пятьсот тысяч")
+    assert candidate_rows(chat) == []
+    rows = candidate_rows(chat, words=True)
+    assert [(row.surface, row.value, row.label) for row in rows] == [("пятьсот тысяч", 500_000, 1)]
+
+
+def test_bare_words_do_not_add_candidates():
+    chat = _chat("два часа и пять штук", gold=NONE)
+    assert candidate_rows(chat, words=True) == []
+
+
 def test_threshold_drops_a_weak_larger_number():
     items = [
         (10000, 0, 0, "10к", 0.9),

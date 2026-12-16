@@ -162,6 +162,10 @@ def offer(text: str) -> tuple[str, float | None]:
 
 
 def to_number(text: str) -> float | None:
+    if not _NUM.search(text):
+        from buyer_price.words import word_value
+
+        return word_value(text)
     numbers = [_token_value(token) for token in _NUM.findall(text)]
     if not numbers:
         return None

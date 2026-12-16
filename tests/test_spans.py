@@ -1,5 +1,7 @@
 from buyer_price.load import Chat, Message, load_chats
+from buyer_price.select import to_number
 from buyer_price.spans import buyer_spans, covers, find_spans
+from buyer_price.words import word_spans
 
 DATA_VAL = "data/val.csv"
 
@@ -66,6 +68,48 @@ def test_seller_messages_are_skipped():
     texts = [span.text for span in buyer_spans(chat)]
     assert texts == ["12 тысяч", "13 тысяч"]
     assert covers(buyer_spans(chat), "13 тысяч")
+
+
+def test_word_prices_keep_their_spelling_and_number():
+    assert find_spans("За пятьсот тысяч заберу") == []
+    assert [span.text for span in word_spans("За пятьсот тысяч заберу")] == ["пятьсот тысяч"]
+    assert to_number("пятьсот тысяч") == 500_000
+    assert to_number("два миллиона") == 2_000_000
+    assert to_number("полтора ляма") == 1_500_000
+    assert to_number("двести пятьдесят") == 250
+    assert to_number("сотку") == 100
+    assert to_number("сотка") == 100
+    assert to_number("полтинник") == 50
+    assert to_number("полтинника") == 50
+    assert to_number("косарь") == 1_000
+    assert to_number("косаря") == 1_000
+    assert to_number("косарей") == 1_000
+    assert to_number("лям") == 1_000_000
+    assert to_number("ляма") == 1_000_000
+    assert to_number("лямов") == 1_000_000
+    assert to_number("два косаря") == 2_000
+    assert to_number("пять тысяч рублей") == 5_000
+    assert [span.text for span in word_spans("пять тысяч рублей")] == ["пять тысяч рублей"]
+
+
+def test_small_cardinals_and_car_models_are_not_prices():
+    for text in (
+        "два",
+        "пять",
+        "два часа",
+        "пять штук",
+        "десятку",
+        "пятерку",
+        "семерку",
+        "шестерку",
+        "полтора",
+    ):
+        assert word_spans(text) == []
+        assert to_number(text) is None
+
+
+def test_word_number_does_not_cross_a_newline():
+    assert [span.text for span in word_spans("пять\nтысяч")] == []
 
 
 def test_val_buyer_prices_are_mostly_covered():

@@ -67,6 +67,13 @@ class Span:
     message_index: int
 
 
+def merge_spans(*groups: list[Span]) -> list[Span]:
+    found: list[Span] = []
+    for group in groups:
+        found.extend(group)
+    return _resolve(found)
+
+
 def find_spans(text: str, message_index: int = 0) -> list[Span]:
     found: list[Span] = []
     for match in _PRICE.finditer(text):

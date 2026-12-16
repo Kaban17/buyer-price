@@ -32,9 +32,11 @@ from buyer_price.select import (
     offer,
     to_number,
 )
-from buyer_price.spans import Span, find_spans
+from buyer_price.spans import Span, find_spans, merge_spans
+from buyer_price.words import word_has_unit, word_spans, word_value
 
 CACHE = Path(__file__).resolve().parents[1] / ".cache" / "offer_clf.joblib"
+WORDS_CACHE = CACHE.with_name("offer_clf_words.joblib")
 _CLAUSE = re.compile(
     r"(?<!\d),(?!\d)|[.;]|\n|(?<!\w)но(?!\w)|(?<!\w)а(?!\w)",
     re.IGNORECASE,
@@ -75,16 +77,18 @@ def span_label(gold: str, surface: str, value: float) -> int | None:
     return None
 
 
-def candidate_rows(chat: Chat) -> list[Row]:
+def candidate_rows(chat: Chat, words: bool = False) -> list[Row]:
     gold = chat.target or ""
     rows: list[Row] = []
     earlier: set[int] = set()
     messages = chat.messages
     for index, message in enumerate(messages):
         if message.side:
-            earlier |= _message_values(message.text, index)
+            earlier |= _message_values(message.text, index, words)
             continue
         spans = find_spans(message.text, message_index=index)
+        if words:
+            spans = merge_spans(spans, word_spans(message.text, message_index=index))
         for span in spans:
             surface, value = offer(span.text)
             if value is None:
@@ -115,7 +119,7 @@ def decide(items: list[tuple[float, int, int, str, float]], threshold: float) ->
 
 def choose_classified(chat: Chat) -> str:
     model = load_model()
-    rows = candidate_rows(chat)
+    rows = candidate_rows(chat, words=bool(model.get("words")))
     if not rows:
         return NONE
     probs = _score(model, rows)
@@ -137,10 +141,10 @@ def load_model() -> dict:
     return _MODEL
 
 
-def train(train_path: str, val_path: str | None = None) -> dict:
+def train(train_path: str, val_path: str | None = None, words: bool = False) -> dict:
     chats = load_chats(train_path)
     print(f"чаты {len(chats)}", flush=True)
-    grouped = [(chat, candidate_rows(chat)) for chat in chats]
+    grouped = [(chat, candidate_rows(chat, words=words)) for chat in chats]
     labeled = sum(row.label is not None for _, rows in grouped for row in rows)
     print(f"фрагменты {sum(len(rows) for _, rows in grouped)}, в обучении {labeled}", flush=True)
     folds = _folds(chats)
@@ -188,14 +192,20 @@ def train(train_path: str, val_path: str | None = None) -> dict:
         "kind": kind,
         "threshold": threshold,
         "oof_macro": hgb_macro if kind == "boosting" else lr_macro,
+        "words": words,
     }
-    CACHE.parent.mkdir(exist_ok=True)
-    joblib.dump(model, CACHE)
-    global _MODEL
-    _MODEL = model
-    print(f"saved {CACHE} kind {kind}", flush=True)
+    cache = WORDS_CACHE if words else CACHE
+    cache.parent.mkdir(exist_ok=True)
+    joblib.dump(model, cache)
+    if not words:
+        global _MODEL
+        _MODEL = model
+    print(f"saved {cache} kind {kind}", flush=True)
     if val_path is not None:
-        _print_val(val_path)
+        if words:
+            _print_val_model(val_path, model, words=True)
+        else:
+            _print_val(val_path)
     return model
 
 
@@ -327,6 +337,28 @@ def _best_threshold(grouped, score_rows: list[np.ndarray | None]) -> tuple[float
 def _print_val(path: str) -> None:
     chats = load_chats(path)
     built = [(chat.vertical, chat.target or "", choose_classified(chat)) for chat in chats]
+    _print_score(built)
+
+
+def _print_val_model(path: str, model: dict, words: bool) -> None:
+    chats = load_chats(path)
+    built = []
+    for chat in chats:
+        rows = candidate_rows(chat, words=words)
+        if not rows:
+            pred = NONE
+        else:
+            probs = _score(model, rows)
+            items = [
+                (row.value, row.message_index, row.start, row.surface, float(prob))
+                for row, prob in zip(rows, probs)
+            ]
+            pred = decide(items, model["threshold"])
+        built.append((chat.vertical, chat.target or "", pred))
+    _print_score(built)
+
+
+def _print_score(built: list[tuple[str, str, str]]) -> None:
     score = macro_f1(built)
     print(f"val macro {score.macro_f1:.3f}", flush=True)
     for name in VERTICALS:
@@ -354,6 +386,8 @@ def _dense(
     before = text[clause_start:span.start]
     after = text[span.end:clause_end]
     has_unit = bool(_MILLION.search(span.text) or _THOUSAND.search(surface) or _THOUSAND.search(span.text))
+    if word_value(span.text) is not None:
+        has_unit = word_has_unit(span.text)
     has_offer = bool(_OFFER.search(before) or _OFFER_AFTER.search(after))
     has_refusal = bool(_REFUSAL.search(f"{before} {after}"))
     echo = 1.0 if round(value) in earlier else 0.0
@@ -397,9 +431,12 @@ def _leftover_letters(text: str, span: Span) -> int:
     return len(re.sub(r"[^0-9A-Za-zА-Яа-яЁё]+", "", rest))
 
 
-def _message_values(text: str, index: int) -> set[int]:
+def _message_values(text: str, index: int, words: bool = False) -> set[int]:
     values: set[int] = set()
-    for span in find_spans(text, message_index=index):
+    spans = find_spans(text, message_index=index)
+    if words:
+        spans = merge_spans(spans, word_spans(text, message_index=index))
+    for span in spans:
         value = to_number(span.text)
         if value is not None:
             values.add(round(value))
