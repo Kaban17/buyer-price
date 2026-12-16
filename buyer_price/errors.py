@@ -11,7 +11,7 @@ from pathlib import Path
 
 from buyer_price.load import Chat, load_chats
 from buyer_price.metric import NONE, VERTICALS, macro_f1
-from buyer_price.select import _REJECT, choose, offer
+from buyer_price.select import _REJECT, choose_answer, offer
 from buyer_price.spans import find_spans
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,7 +44,7 @@ def report(path: Path, limit: int = _LIMIT) -> str:
     counts: Counter[str] = Counter()
     examples: dict[str, list[str]] = defaultdict(list)
     for chat in chats:
-        pred = choose(chat)
+        pred = choose_answer(chat)
         gold = chat.target or ""
         rows.append((chat.vertical, gold, pred))
         kind = classify(chat, pred)

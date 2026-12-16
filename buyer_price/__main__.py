@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from buyer_price.load import load_chats
-from buyer_price.select import choose
+from buyer_price.select import choose_answer
 
 
 def write_answers(source: Path, destination: Path) -> int:
@@ -16,7 +16,7 @@ def write_answers(source: Path, destination: Path) -> int:
         writer = csv.writer(handle)
         writer.writerow(["chat_id", "target_price"])
         for chat in chats:
-            writer.writerow([chat.chat_id, choose(chat)])
+            writer.writerow([chat.chat_id, choose_answer(chat)])
     return len(chats)
 
 

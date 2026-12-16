@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 
 from buyer_price.load import load_chats
 from buyer_price.metric import NONE, VERTICALS, macro_f1
-from buyer_price.select import APPROACHES, choose
+from buyer_price.select import APPROACHES, choose_answer
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "report"
@@ -28,7 +28,7 @@ def collect(path: Path) -> tuple[dict[str, float], dict[str, Counter[str]]]:
     rows = []
     kinds = {name: Counter() for name in VERTICALS}
     for chat in chats:
-        pred = choose(chat)
+        pred = choose_answer(chat)
         gold = chat.target or ""
         rows.append((chat.vertical, gold, pred))
         if gold == NONE and pred == NONE:
@@ -119,21 +119,22 @@ def plot_outcomes(kinds: dict[str, Counter[str]], destination: Path) -> None:
 
 
 def plot_approaches(series: list[tuple[str, dict[str, float]]], destination: Path) -> None:
-    colors = ("#b7c4b2", "#6d9a82", EXACT)
-    fig, ax = plt.subplots(figsize=(8, 4.2), dpi=140)
+    colors = ("#d5ddd0", "#8faf96", EXACT, "#c4a574", "#3d5a80", "#9b3d4a", "#6d5a8a")
+    count = len(series)
+    fig, ax = plt.subplots(figsize=(max(8.0, 1.15 * count), 5.8), dpi=140)
     fig.patch.set_facecolor(PAPER)
     ax.set_facecolor(PAPER)
     names = list(VERTICALS)
-    width = 0.24
+    width = 0.8 / count
     positions = list(range(len(names)))
     for index, (label, scores) in enumerate(series):
-        offset = (index - 1) * width
+        offset = (index - (count - 1) / 2) * width
         values = [scores[name] for name in names]
         ax.bar(
             [pos + offset for pos in positions],
             values,
-            width=width,
-            color=colors[index],
+            width=width * 0.92,
+            color=colors[index % len(colors)],
             label=f"{label} {scores['macro']:.3f}",
         )
     ax.set_xticks(positions, names)
@@ -143,9 +144,17 @@ def plot_approaches(series: list[tuple[str, dict[str, float]]], destination: Pat
         spine.set_color("#d9d3c7")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.legend(frameon=False, labelcolor=INK, fontsize=9)
+    ax.legend(
+        frameon=False,
+        labelcolor=INK,
+        fontsize=8,
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.14),
+        ncol=2,
+    )
     ax.set_title("Макро-F1 по способам на val", loc="left", color=INK, fontsize=14)
     fig.tight_layout()
+    fig.subplots_adjust(bottom=0.36)
     fig.savefig(destination, facecolor=fig.get_facecolor())
     plt.close(fig)
 

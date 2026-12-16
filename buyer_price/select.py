@@ -44,6 +44,14 @@ _FILLER = re.compile(
     r"\b(за|до|максимум|бюджет\w*|готов\w*|могу|хочу|беру|заберу|возьму|отдам|отдадите|предложу|привет\w*|здравствуйте|добрый|день|утро|вечер|можно)\b",
     re.IGNORECASE,
 )
+_REFUSAL = re.compile(
+    r"не\s+готов|не\s+потяну|не\s+возьму|не\s+могу(?!\w)",
+    re.IGNORECASE,
+)
+_ACCEPT = re.compile(
+    r"(?<!\w)(?:ок|беру|возьму|заберу)(?!\w)",
+    re.IGNORECASE,
+)
 
 
 def choose_max(chat: Chat) -> str:
@@ -57,25 +65,82 @@ def choose_context(chat: Chat) -> str:
 
 
 def choose(chat: Chat) -> str:
-    """Текущий способ: оставить сумму с единицей или со своим предложением покупателя."""
+    """Оставить сумму с единицей или со своим предложением покупателя."""
     return _pick(chat, reject_bare=True, reject_context=True)
+
+
+def choose_refusal(chat: Chat) -> str:
+    """Как choose, но сумма рядом с отказом покупателя не ставка."""
+    return _pick(chat, reject_bare=True, reject_context=True, reject_refusal=True)
+
+
+def choose_transport_bare(chat: Chat) -> str:
+    """Как choose, но в транспорте голое число без единицы остается."""
+    return _pick(
+        chat,
+        reject_bare=chat.vertical != "Transport",
+        reject_context=True,
+    )
+
+
+def choose_seller_echo(chat: Chat) -> str:
+    """Как choose, но повтор суммы продавца жив только при согласии."""
+    return _pick(
+        chat,
+        reject_bare=True,
+        reject_context=True,
+        seller_needs_accept=True,
+    )
+
+
+def choose_refusal_transport(chat: Chat) -> str:
+    """Отказ снимает свою сумму, в транспорте голое число остается."""
+    return _pick(
+        chat,
+        reject_bare=chat.vertical != "Transport",
+        reject_context=True,
+        reject_refusal=True,
+    )
 
 
 APPROACHES = (
     ("все фрагменты", choose_max),
     ("без чужих сумм", choose_context),
     ("только своя цена", choose),
+    ("без отказа", choose_refusal),
+    ("голое число в транспорте", choose_transport_bare),
+    ("повтор со согласием", choose_seller_echo),
+    ("отказ и транспорт", choose_refusal_transport),
 )
 
+# На val отказ поднимает макро-F1 до 0.639, голое число в транспорте до 0.651.
+# Повтор суммы продавца опускает до 0.622, поэтому в файл он не идет.
+choose_answer = choose_refusal_transport
 
-def _pick(chat: Chat, *, reject_bare: bool, reject_context: bool) -> str:
+
+def _pick(
+    chat: Chat,
+    *,
+    reject_bare: bool,
+    reject_context: bool,
+    reject_refusal: bool = False,
+    seller_needs_accept: bool = False,
+) -> str:
     seller_values = _seller_values(chat) if reject_context else set()
     offers: list[tuple[float, int, int, str]] = []
     for index, message in enumerate(chat.messages):
         if message.side:
             continue
         for span in find_spans(message.text, message_index=index):
-            if _rejected(message.text, span, seller_values, reject_bare, reject_context):
+            if _rejected(
+                message.text,
+                span,
+                seller_values,
+                reject_bare,
+                reject_context,
+                reject_refusal,
+                seller_needs_accept,
+            ):
                 continue
             surface, value = offer(span.text)
             if value is None:
@@ -147,8 +212,10 @@ def _rejected(
     seller_values: set[int],
     reject_bare: bool,
     reject_context: bool,
+    reject_refusal: bool = False,
+    seller_needs_accept: bool = False,
 ) -> bool:
-    if not reject_context and not reject_bare:
+    if not reject_context and not reject_bare and not reject_refusal:
         return False
     before = text[max(0, span.start - 24) : span.start]
     after = text[span.end : span.end + 16]
@@ -163,9 +230,30 @@ def _rejected(
     offered = bool(_OFFER.search(before) or _OFFER_AFTER.search(after) or _mostly_price(text, span))
     if reject_bare and not has_unit and not offered:
         return True
+    if reject_refusal and _is_refused(text, span):
+        return True
     if reject_context and not has_unit and 1900 <= value <= 2030:
         return True
-    return reject_context and round(value) in seller_values and not offered
+    if reject_context and round(value) in seller_values:
+        if seller_needs_accept:
+            return not _has_accept(text, span)
+        return not offered
+    return False
+
+
+def _around(text: str, span: Span) -> str:
+    left = text[max(0, span.start - 28) : span.start]
+    right = text[span.end : span.end + 28]
+    return f"{left} {right}"
+
+
+def _is_refused(text: str, span: Span) -> bool:
+    window = _around(text, span)
+    return bool(_REFUSAL.search(window)) and not _ACCEPT.search(window)
+
+
+def _has_accept(text: str, span: Span) -> bool:
+    return bool(_ACCEPT.search(_around(text, span)))
 
 
 def _mostly_price(text: str, span: Span) -> bool:
